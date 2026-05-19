@@ -1,0 +1,273 @@
+{
+  "name": "RAG Hybrid (Chat + MCP + Qdrant)",
+  "nodes": [
+    {
+      "id": "trigger_manual",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "position": [-600, 0]
+    },
+
+    {
+      "id": "download",
+      "name": "Download File",
+      "type": "n8n-nodes-base.googleDrive",
+      "position": [-400, 0],
+      "parameters": {
+        "operation": "download",
+        "fileId": "1Btgdf23syW2XOY4IippZ3Lv5lK5K63wn"
+      }
+    },
+
+    {
+      "id": "loader",
+      "name": "Document Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "position": [-200, 100]
+    },
+
+    {
+      "id": "splitter",
+      "name": "Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacter",
+      "position": [0, 100],
+      "parameters": {
+        "chunkSize": 800,
+        "chunkOverlap": 150
+      }
+    },
+
+    {
+      "id": "classify_chunk",
+      "name": "Classify Chunk",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "position": [200, 180],
+      "parameters": {
+        "model": "llama3",
+        "temperature": 0.0,
+        "prompt": "Classify the following chunk and return comma-separated tags.\n\nChunk:\n{{ $json.text || $json.chunk || $json.content }}\n\nReturn tags only."
+      }
+    },
+
+    {
+      "id": "embeddings",
+      "name": "Ollama Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "position": [200, 200],
+      "parameters": {
+        "model": "nomic-embed-text"
+      }
+    },
+
+    {
+      "id": "build_payload",
+      "name": "Build Payload",
+      "type": "n8n-nodes-base.set",
+      "position": [400, 140],
+      "parameters": {
+        "values": {
+          "string": [
+            { "name": "text", "value": "={{ $json.text || $json.chunk || $json.content }}" },
+            { "name": "source", "value": "={{ $json.source || $json.filename || $json.meta?.source || 'unknown' }}" },
+            { "name": "doc_id", "value": "={{ $json.docId || $json.documentId || $json.fileId || $json.source }}" },
+            { "name": "chunk_id", "value": "={{ $json.chunkIndex || $json.chunk_id || $json.index || '' }}" },
+            { "name": "checksum", "value": "={{ $json.checksum || $json.id || '' }}" }
+          ],
+          "json": [
+            { "name": "tags", "value": "={{ ($json.output || $json.classification || $json.tags || '').split(',').map(t => t.trim()).filter(Boolean) }}" }
+          ]
+        }
+      }
+    },
+
+    {
+      "id": "compute_checksum",
+      "name": "Compute Checksum",
+      "type": "n8n-nodes-base.function",
+      "position": [600, 140],
+      "parameters": {
+        "functionCode": "const crypto = require('crypto');\nreturn items.map(item => {\n  const text = item.json.text || item.json.chunk || item.json.content || '';\n  const hash = crypto.createHash('sha256').update(text, 'utf8').digest('hex');\n  item.json.checksum = hash;\n  item.json.id = hash;\n  return item;\n});"
+      }
+    },
+
+    {
+      "id": "qdrant_insert",
+      "name": "Qdrant Insert",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "position": [200, 0],
+      "parameters": {
+        "mode": "insert",
+        "collectionName": "rag-docs"
+      }
+    },
+
+    {
+      "id": "chat_trigger",
+      "name": "Chat Trigger",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "position": [400, -200]
+    },
+
+    {
+      "id": "webhook",
+      "name": "Webhook MCP",
+      "type": "n8n-nodes-base.webhook",
+      "position": [400, 200],
+      "parameters": {
+        "path": "rag",
+        "httpMethod": "POST"
+      }
+    },
+
+    {
+      "id": "merge_input",
+      "name": "Normalize Input",
+      "type": "n8n-nodes-base.set",
+      "position": [600, 0],
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "query",
+              "value": "={{ $json.chatInput || $json.query }}"
+            }
+          ]
+        }
+      }
+    },
+
+    {
+      "id": "retriever",
+      "name": "Qdrant Retriever",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "position": [800, 0],
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "collectionName": "rag-docs",
+        "topK": 8
+      }
+    },
+
+    {
+      "id": "embeddings2",
+      "name": "Ollama Embeddings 2",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "position": [800, 200],
+      "parameters": {
+        "model": "nomic-embed-text"
+      }
+    },
+
+    {
+      "id": "reranker",
+      "name": "LLM Reranker",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "position": [1000, 0],
+      "parameters": {
+        "model": "llama3",
+        "temperature": 0.1,
+        "prompt": "You are a reranker.\n\nQuery: {{ $json.query }}\n\nChunks:\n{{ $json.context }}\n\nSelect the 3 most relevant chunks and return ONLY them."
+      }
+    },
+
+    {
+      "id": "agent",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [1200, 0],
+      "parameters": {
+        "text": "Sei un esperto su Martes AI.\n\nDomanda: {{ $json.query }}\n\nUsa il contesto fornito per rispondere in modo preciso."
+      }
+    },
+
+    {
+      "id": "llm",
+      "name": "Ollama Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "position": [1200, 200],
+      "parameters": {
+        "model": "llama3"
+      }
+    },
+
+    {
+      "id": "memory",
+      "name": "Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "position": [1200, 350]
+    },
+
+    {
+      "id": "respond",
+      "name": "Respond (MCP)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "position": [1400, 200],
+      "parameters": {
+        "responseBody": "={ \"answer\": $json.output }"
+      }
+    }
+  ],
+
+  "connections": {
+    "Manual Trigger": {
+      "main": [[{ "node": "Download File" }]]
+    },
+    "Download File": {
+      "main": [[{ "node": "Document Loader" }]]
+    },
+    "Document Loader": {
+      "ai_document": [[{ "node": "Text Splitter" }]]
+    },
+    "Text Splitter": {
+      "ai_textSplitter": [[{ "node": "Ollama Embeddings" }], [{ "node": "Classify Chunk" }]]
+    },
+    "Ollama Embeddings": {
+      "ai_embedding": [[{ "node": "Build Payload" }]]
+    },
+    "Classify Chunk": {
+      "main": [[{ "node": "Build Payload" }]]
+    },
+    "Build Payload": {
+      "main": [[{ "node": "Compute Checksum" }]]
+    },
+    "Compute Checksum": {
+      "main": [[{ "node": "Qdrant Insert" }]]
+    },
+
+    "Chat Trigger": {
+      "main": [[{ "node": "Normalize Input" }]]
+    },
+    "Webhook MCP": {
+      "main": [[{ "node": "Normalize Input" }]]
+    },
+
+    "Normalize Input": {
+      "main": [[{ "node": "Qdrant Retriever" }]]
+    },
+
+    "Ollama Embeddings 2": {
+      "ai_embedding": [[{ "node": "Qdrant Retriever" }]]
+    },
+
+    "Qdrant Retriever": {
+      "ai_tool": [[{ "node": "AI Agent" }]],
+      "main": [[{ "node": "LLM Reranker" }]]
+    },
+
+    "LLM Reranker": {
+      "main": [[{ "node": "AI Agent" }]]
+    },
+
+    "Ollama Chat Model": {
+      "ai_languageModel": [[{ "node": "AI Agent" }]]
+    },
+
+    "Memory": {
+      "ai_memory": [[{ "node": "AI Agent" }]]
+    },
+
+    "AI Agent": {
+      "main": [[{ "node": "Respond (MCP)" }]]
+    }
+  }
+}
