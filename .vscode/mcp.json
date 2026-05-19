@@ -1,0 +1,27 @@
+{
+  "servers": {
+    "n8n-local": {
+      "command": "npx",
+      "args": ["-y", "n8n-mcp"],
+      "env": {
+        "N8N_API_KEY": "${input:n8nApiKey}",
+        "N8N_API_URL": "${input:n8nApiUrl}"
+      }
+    }
+  },
+  "inputs": [
+    {
+      "id": "n8nApiUrl",
+      "type": "promptString",
+      "description": "n8n base URL (es. http://n8n.kubernetes.local)",
+      "password": false,
+      "default": "http://n8n.kubernetes.local"
+    },
+    {
+      "id": "n8nApiKey",
+      "type": "promptString",
+      "description": "n8n API key",
+      "password": true
+    }
+  ]
+}
