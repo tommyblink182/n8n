@@ -95,3 +95,157 @@ docker rmi <IMAGE_ID>
 Note di sicurezza e comportamento
 - Non eseguire comandi distruttivi senza conferma (es. rimozione volumi o immagini).
 - Modifiche ai manifest: preferire `kubectl apply` e patch idempotenti; mostrare sempre un diff minimo prima di applicare modifiche importanti.
+
+## Uso locale con MCP in VS Code
+
+Questa sezione spiega come usare n8n da VS Code tramite MCP, sia per il server `n8n-local` sia per eventuali server MCP personalizzati.
+
+### 1) Esporre n8n in locale
+
+Se lavori su Kubernetes locale, esponi il service con port-forward in un terminale dedicato:
+
+```bash
+kubectl port-forward svc/n8n-service 5678:5678 -n n8n
+```
+
+Verifica rapida:
+
+```bash
+curl http://127.0.0.1:5678/healthz
+```
+
+Nota: lascia il terminale del port-forward aperto durante l'uso dei tool MCP.
+
+### 2) Configurare il server MCP in `.vscode/mcp.json`
+
+Esempio minimo per `n8n-local`:
+
+```json
+{
+	"servers": {
+		"n8n-local": {
+			"command": "npx",
+			"args": ["-y", "n8n-mcp"],
+			"env": {
+				"N8N_API_KEY": "${input:n8nApiKey}",
+				"N8N_API_URL": "${input:n8nApiUrl}"
+			}
+		}
+	},
+	"inputs": [
+		{
+			"id": "n8nApiUrl",
+			"type": "promptString",
+			"description": "n8n base URL",
+			"password": false,
+			"default": "http://127.0.0.1:5678"
+		},
+		{
+			"id": "n8nApiKey",
+			"type": "promptString",
+			"description": "n8n API key",
+			"password": true
+		}
+	]
+}
+```
+
+### 3) Attivare/ricaricare MCP in VS Code
+
+1. Apri il Command Palette (`Ctrl+Shift+P`).
+2. Esegui `Developer: Reload Window`.
+3. Se necessario, disabilita/riabilita i server MCP dalla UI MCP di VS Code.
+
+### 4) Aggiungere i propri tool MCP
+
+Per aggiungere altri server MCP (es. tool interni), definiscili nello stesso file `.vscode/mcp.json` sotto `servers`.
+
+Esempio generico:
+
+```json
+{
+	"servers": {
+		"my-tools": {
+			"command": "node",
+			"args": ["./tools/my-mcp-server.js"],
+			"env": {
+				"MY_API_URL": "${input:myApiUrl}",
+				"MY_API_TOKEN": "${input:myApiToken}"
+			}
+		}
+	},
+	"inputs": [
+		{
+			"id": "myApiUrl",
+			"type": "promptString",
+			"description": "Base URL API",
+			"password": false
+		},
+		{
+			"id": "myApiToken",
+			"type": "promptString",
+			"description": "API token",
+			"password": true
+		}
+	]
+}
+```
+
+### 5) Se compare errore SSRF
+
+- Evita URL che risolvono a `localhost`, `127.0.0.1` o IP privati quando il server MCP applica policy SSRF strict.
+- In ambiente locale, se il client MCP blocca loopback/private IP, usa temporaneamente un endpoint HTTPS pubblico (es. tunnel) e aggiornalo in `.vscode/mcp.json`.
+- Dopo ogni cambio config MCP, esegui sempre un reload della finestra VS Code.
+
+### 6) Tunnel HTTPS con cloudflared (Windows)
+
+Se necessario puoi esporre n8n locale con Cloudflare Tunnel e usare l'URL `https://*.trycloudflare.com` in `.vscode/mcp.json`.
+
+Installazione (una tantum):
+
+```powershell
+winget install --id Cloudflare.cloudflared -e --accept-package-agreements --accept-source-agreements
+```
+
+Path del binario trovato in questa sessione:
+
+```text
+C:\Users\tommaso.ciarella\AppData\Local\Microsoft\WinGet\Packages\Cloudflare.cloudflared_Microsoft.Winget.Source_8wekyb3d8bbwe\cloudflared.exe
+```
+
+Avvio tunnel (con n8n gia' esposto in locale su `127.0.0.1:5678`):
+
+```powershell
+& "C:\Users\tommaso.ciarella\AppData\Local\Microsoft\WinGet\Packages\Cloudflare.cloudflared_Microsoft.Winget.Source_8wekyb3d8bbwe\cloudflared.exe" tunnel --url http://127.0.0.1:5678 --no-autoupdate
+```
+
+Come capire quale URL usare:
+
+1. Dopo l'avvio, cerca nella console la riga con il messaggio `Your quick Tunnel has been created!`.
+2. Nella riga successiva trovi l'URL pubblico, ad esempio:
+
+```text
+https://rachel-twin-prediction-heights.trycloudflare.com
+```
+
+3. Copia quell'URL e incollalo in `.vscode/mcp.json` nel campo `N8N_API_URL` del server `n8n-local`.
+4. Ricarica VS Code (`Developer: Reload Window`) per far rileggere la configurazione MCP.
+
+Nota importante:
+
+- L'URL `trycloudflare.com` cambia a ogni nuovo tunnel (se chiudi e riapri cloudflared devi aggiornare di nuovo `N8N_API_URL`).
+- Il terminale dove gira cloudflared deve restare aperto.
+
+Verifica rapida:
+
+```powershell
+Invoke-WebRequest -Uri "https://<tuo-url>.trycloudflare.com/healthz" -TimeoutSec 10
+```
+
+Se risponde, puoi usare i tool MCP (`n8n_list_workflows`, `n8n_get_workflow`, ecc.).
+
+### 7) Sicurezza consigliata
+
+- Non committare token o API key nel repository.
+- Usa sempre input con `password: true` per secret in `mcp.json`.
+- Se un secret e' stato esposto in passato, ruotalo.

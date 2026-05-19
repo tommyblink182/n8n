@@ -30,6 +30,8 @@ spec:
             value: "5678"
           - name: N8N_SECURE_COOKIE
             value: "false"
+          - name: N8N_SSRF_PROTECTION_ENABLED  # Disable SSRF protection for development purposes in local environment
+            value: "false"
           volumeMounts:
             - name: n8n-data
               mountPath: /home/node/.n8n

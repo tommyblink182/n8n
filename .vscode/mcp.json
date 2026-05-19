@@ -5,7 +5,12 @@
       "args": ["-y", "n8n-mcp"],
       "env": {
         "N8N_API_KEY": "${input:n8nApiKey}",
-        "N8N_API_URL": "${input:n8nApiUrl}"
+        "N8N_API_URL": "${input:n8nApiUrl}",
+        "N8N_SSRF_PROTECTION_ENABLED": "false",
+        "ALLOW_PRIVATE_IPS": "true",
+        "INSECURE_PROXY": "true",
+        "NODE_TLS_REJECT_UNAUTHORIZED": "0",
+        "AXIOS_TIMEOUT": "300000"
       }
     }
   },
@@ -13,9 +18,9 @@
     {
       "id": "n8nApiUrl",
       "type": "promptString",
-      "description": "n8n base URL (es. http://n8n.kubernetes.local)",
+      "description": "n8n base URL (usa 127.0.0.1:5678)",
       "password": false,
-      "default": "http://n8n.kubernetes.local"
+      "default": "http://127.0.0.1:5678"
     },
     {
       "id": "n8nApiKey",
