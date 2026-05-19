@@ -3,6 +3,16 @@ kind: Ingress
 metadata:
   name: n8n-ingress
   namespace: n8n
+  annotations:
+    # 1. Disabilita il buffering: cruciale per Server-Sent Events (SSE) dell'MCP
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    # 2. Mantiene viva la connessione senza chiuderla bruscamente
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    # 3. Permette la gestione dei flussi di streaming pesanti
+    nginx.ingress.kubernetes.io/proxy-http-version: "1.1"
+    # 4. Opzionale: Rilassa i controlli sui tentativi di connessione
+    nginx.ingress.kubernetes.io/proxy-next-upstream: "off"
 spec:
   ingressClassName: nginx
   rules:

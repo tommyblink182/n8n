@@ -98,55 +98,45 @@ Note di sicurezza e comportamento
 
 ## Uso locale con MCP in VS Code
 
-Questa sezione spiega come usare n8n da VS Code tramite MCP, sia per il server `n8n-local` sia per eventuali server MCP personalizzati.
+Questa sezione spiega come usare n8n da VS Code tramite MCP usando la funzione **Instance-level MCP** integrata in n8n (approccio attuale, raccomandato). Le sezioni contrassegnate con **[LEGACY]** descrivono il vecchio approccio basato su `npx n8n-mcp` e Cloudflare Tunnel: possono essere ignorate se Instance-level MCP è attivo.
 
-### 1) Esporre n8n in locale
+### 1) Attivare Instance-level MCP dal pannello n8n
 
-Se lavori su Kubernetes locale, esponi il service con port-forward in un terminale dedicato:
+**Da fare una sola volta nel pannello di controllo n8n:**
 
-```bash
-kubectl port-forward svc/n8n-service 5678:5678 -n n8n
-```
+1. Apri n8n all'indirizzo `http://n8n.kubernetes.local`.
+2. Vai su **Settings → MCP** (o **Settings → API** a seconda della versione).
+3. Abilita **MCP Server** e genera una **MCP API Key** dedicata.
+4. L'endpoint MCP è immediatamente disponibile a:
+   ```
+   http://n8n.kubernetes.local/mcp-server/http
+   ```
 
-Verifica rapida:
+> Con Instance-level MCP attivo, non serve installare package npm aggiuntivi né aprire tunnel: il server MCP è servito direttamente da n8n tramite Ingress.
 
-```bash
-curl http://127.0.0.1:5678/healthz
-```
+### 2) Configurare `.vscode/mcp.json`
 
-Nota: lascia il terminale del port-forward aperto durante l'uso dei tool MCP.
-
-### 2) Configurare il server MCP in `.vscode/mcp.json`
-
-Esempio minimo per `n8n-local`:
+Configurazione per Instance-level MCP (la chiave viene chiesta in prompt locale, mai salvata nel repo):
 
 ```json
 {
-	"servers": {
-		"n8n-local": {
-			"command": "npx",
-			"args": ["-y", "n8n-mcp"],
-			"env": {
-				"N8N_API_KEY": "${input:n8nApiKey}",
-				"N8N_API_URL": "${input:n8nApiUrl}"
-			}
-		}
-	},
-	"inputs": [
-		{
-			"id": "n8nApiUrl",
-			"type": "promptString",
-			"description": "n8n base URL",
-			"password": false,
-			"default": "http://127.0.0.1:5678"
-		},
-		{
-			"id": "n8nApiKey",
-			"type": "promptString",
-			"description": "n8n API key",
-			"password": true
-		}
-	]
+  "servers": {
+    "n8n-mcp": {
+      "type": "http",
+      "url": "http://n8n.kubernetes.local/mcp-server/http",
+      "headers": {
+        "Authorization": "Bearer ${input:n8nApiKey}"
+      }
+    }
+  },
+  "inputs": [
+    {
+      "id": "n8nApiKey",
+      "type": "promptString",
+      "description": "n8n MCP API key (da Settings → MCP nel pannello n8n)",
+      "password": true
+    }
+  ]
 }
 ```
 
@@ -191,13 +181,17 @@ Esempio generico:
 }
 ```
 
-### 5) Se compare errore SSRF
+---
+
+> **[LEGACY]** Le sezioni seguenti (5–6) descrivono il vecchio approccio tramite `npx n8n-mcp` e Cloudflare Tunnel, necessario quando n8n non aveva il server MCP integrato. Con **Instance-level MCP** attivo (sezioni 1–4) non sono più necessarie.
+
+### 5) [LEGACY] Se compare errore SSRF
 
 - Evita URL che risolvono a `localhost`, `127.0.0.1` o IP privati quando il server MCP applica policy SSRF strict.
 - In ambiente locale, se il client MCP blocca loopback/private IP, usa temporaneamente un endpoint HTTPS pubblico (es. tunnel) e aggiornalo in `.vscode/mcp.json`.
 - Dopo ogni cambio config MCP, esegui sempre un reload della finestra VS Code.
 
-### 6) Tunnel HTTPS con cloudflared (Windows)
+### 6) [LEGACY] Tunnel HTTPS con cloudflared (Windows)
 
 Se necessario puoi esporre n8n locale con Cloudflare Tunnel e usare l'URL `https://*.trycloudflare.com` in `.vscode/mcp.json`.
 

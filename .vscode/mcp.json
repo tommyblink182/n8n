@@ -1,31 +1,18 @@
 {
   "servers": {
-    "n8n-local": {
-      "command": "npx",
-      "args": ["-y", "n8n-mcp"],
-      "env": {
-        "N8N_API_KEY": "${input:n8nApiKey}",
-        "N8N_API_URL": "${input:n8nApiUrl}",
-        "N8N_SSRF_PROTECTION_ENABLED": "false",
-        "ALLOW_PRIVATE_IPS": "true",
-        "INSECURE_PROXY": "true",
-        "NODE_TLS_REJECT_UNAUTHORIZED": "0",
-        "AXIOS_TIMEOUT": "300000"
+    "n8n-mcp": {
+      "type": "http",
+      "url": "http://n8n.kubernetes.local/mcp-server/http",
+      "headers": {
+        "Authorization": "Bearer ${input:n8nApiKey}"
       }
     }
   },
   "inputs": [
     {
-      "id": "n8nApiUrl",
-      "type": "promptString",
-      "description": "n8n base URL (usa 127.0.0.1:5678)",
-      "password": false,
-      "default": "http://127.0.0.1:5678"
-    },
-    {
       "id": "n8nApiKey",
       "type": "promptString",
-      "description": "n8n API key",
+      "description": "n8n MCP API key (da Settings → MCP nel pannello n8n)",
       "password": true
     }
   ]
