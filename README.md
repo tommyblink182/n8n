@@ -96,6 +96,11 @@ Note di sicurezza e comportamento
 - Non eseguire comandi distruttivi senza conferma (es. rimozione volumi o immagini).
 - Modifiche ai manifest: preferire `kubectl apply` e patch idempotenti; mostrare sempre un diff minimo prima di applicare modifiche importanti.
 
+## Istruzioni AI (token-light)
+
+- Fonte canonica per prompt/istruzioni multi-LLM: `AGENTS.md`.
+- Per GitHub Copilot e' presente anche `.github/copilot-instructions.md`, allineato a `AGENTS.md`.
+
 ## Uso locale con MCP in VS Code
 
 Questa sezione spiega come usare n8n da VS Code tramite MCP usando la funzione **Instance-level MCP** integrata in n8n (approccio attuale, raccomandato). Le sezioni contrassegnate con **[LEGACY]** descrivono il vecchio approccio basato su `npx n8n-mcp` e Cloudflare Tunnel: possono essere ignorate se Instance-level MCP è attivo.
