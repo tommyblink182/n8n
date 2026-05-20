@@ -7,13 +7,13 @@
         "height": 288,
         "width": 768
       },
-      "id": "e0cccf9d-1060-4111-aabc-0c0607200798",
+      "id": "b670fd8f-e7cc-4334-a2d8-b1cf6abbf811",
       "name": "NOTE - Pipeline Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        0,
-        0
+        -352,
+        96
       ]
     },
     {
@@ -22,24 +22,24 @@
         "height": 384,
         "width": 1424
       },
-      "id": "cc3014ca-eef0-4fb7-8496-14a6aba99b23",
+      "id": "9e2a5c71-568b-41e6-8f72-98b81be1c61b",
       "name": "NOTE - Qdrant Collection",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        0,
-        368
+        -352,
+        464
       ]
     },
     {
       "parameters": {},
-      "id": "d6772437-ed23-4b5c-863d-4b9dd16c6c73",
+      "id": "b546b7b6-7a41-4502-ba53-d1a4a63bdf90",
       "name": "Manual Trigger",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        1008,
-        944
+        656,
+        1040
       ]
     },
     {
@@ -48,13 +48,13 @@
         "fileId": "={{ \"1GRiKFl4O7iT7_6fStIIaKtwBG9cEGHpW\" }}",
         "options": {}
       },
-      "id": "3fae7aeb-27ea-498f-b23b-4a355b023320",
+      "id": "aadba7f8-c883-4dcf-9626-eb40c11b4028",
       "name": "Download File",
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
       "position": [
-        1232,
-        944
+        880,
+        1040
       ],
       "credentials": {
         "googleDriveOAuth2Api": {
@@ -65,15 +65,15 @@
     },
     {
       "parameters": {
-        "jsCode": "return items.map((item) => { const json = item.json || {}; const binary = item.binary || {}; const binData = binary.data || {}; const mime = String(json.mimeType || binData.mimeType || '').toLowerCase(); const ext = String(json.fileExtension || json.extension || '').toLowerCase(); const isPdf = mime === 'application/pdf' || ext === 'pdf'; const isImage = mime.startsWith('image/'); const isText = mime.startsWith('text/') || mime.includes('officedocument') || mime.includes('msword') || mime.includes('rtf') || ['txt','md','csv','doc','docx','rtf','odt'].includes(ext); const ingestType = isPdf ? 'pdf' : (isText ? 'text' : (isImage ? 'image' : 'other')); return { json: { ...json, ingestType, mimeType: json.mimeType || binData.mimeType || 'unknown' }, binary }; });"
+        "jsCode": "return items.map((item) => {\n  const json = item.json || {};\n  const binary = item.binary || {};\n  const binData = binary.data || {};\n  const mime = String(json.mimeType || binData.mimeType || '').toLowerCase();\n  const ext = String(json.fileExtension || json.extension || binData.fileExtension || '').toLowerCase();\n  const isPdf = mime === 'application/pdf' || ext === 'pdf';\n  const isImage = mime.startsWith('image/');\n  const isText = mime.startsWith('text/') || mime.includes('officedocument') || mime.includes('msword') || mime.includes('rtf') || ['txt','md','csv','doc','docx','rtf','odt'].includes(ext);\n  const ingestType = isPdf ? 'pdf' : (isText ? 'text' : (isImage ? 'image' : 'other'));\n  const capturedFileName = json.name || binData.fileName || json.title || '';\n  return { json: { ...json, ingestType, mimeType: json.mimeType || binData.mimeType || 'unknown', capturedFileName }, binary };\n});"
       },
-      "id": "eb5e860e-0639-4380-a245-3256f26edc7a",
+      "id": "0f4f9d4a-82c6-4705-b9ff-2ef809cc51f1",
       "name": "Detect File Type",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1456,
-        944
+        1104,
+        1040
       ]
     },
     {
@@ -155,53 +155,118 @@
           "fallbackOutput": "extra"
         }
       },
-      "id": "804d0637-e0d7-4913-bbdd-ff9b1cf0db0c",
+      "id": "f61fc2c6-89df-48b7-be5d-5c3c928dd3cd",
       "name": "Route by Type",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3,
       "position": [
-        1680,
-        912
+        1328,
+        1008
       ]
     },
     {
       "parameters": {
         "operation": "pdf",
-        "options": {}
+        "options": {
+          "keepSource": "json"
+        }
       },
-      "id": "40c83eb7-1ee4-419e-a5df-ed075e1357ed",
+      "id": "f113a978-97e7-46f4-8ede-14c36616d962",
       "name": "Extract PDF Text",
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1,
       "position": [
-        1904,
-        656
+        1552,
+        752
       ]
     },
     {
       "parameters": {
-        "jsCode": "return items.map((item) => { const json = item.json || {}; const binary = item.binary || {}; const binData = binary.data || {}; const content = json.content ?? json.data ?? json.text ?? ''; const mimeType = json.mimeType ?? binData.mimeType ?? 'unknown'; const source = json.name ?? 'google-drive'; return { json: { ...json, content, mimeType, source }, binary }; });"
+        "jsCode": "return items.map((item) => {\n  const json = item.json || {};\n  const binary = item.binary || {};\n  const binData = binary.data || {};\n  const content = json.content ?? json.data ?? json.text ?? '';\n  const mimeType = json.mimeType ?? binData.mimeType ?? 'unknown';\n  const source = json.name ?? json.capturedFileName ?? binData.fileName ?? 'google-drive';\n  const fileName = json.name ?? json.capturedFileName ?? binData.fileName ?? 'documento';\n  return { json: { ...json, content, mimeType, source, fileName }, binary };\n});"
       },
-      "id": "ba634655-6508-4dbc-a1fc-828bec7f0ec4",
+      "id": "221b6a99-bb69-4e58-b731-2aa53feaa4da",
       "name": "Normalize Ingest Text",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2128,
-        880
+        1776,
+        1040
       ]
     },
     {
       "parameters": {
-        "jsCode": "const result = [];\nfor (const item of items) {\n  const content = String(item.json.content || '');\n  const mimeType = item.json.mimeType || 'unknown';\n  const source = item.json.source || 'google-drive';\n  const pageRegex = /\\n(\\d{1,4})\\n/g;\n  const boundaries = [];\n  let m;\n  while ((m = pageRegex.exec(content)) !== null) {\n    boundaries.push({ pos: m.index, page: Number(m[1]) });\n  }\n  if (boundaries.length === 0) {\n    result.push({ json: { content: content, mimeType: mimeType, source: source, page: 0 } });\n  } else {\n    for (let i = 0; i < boundaries.length; i++) {\n      const numStr = String(boundaries[i].page);\n      const start = boundaries[i].pos + numStr.length + 2;\n      const end = (i + 1 < boundaries.length) ? boundaries[i + 1].pos : content.length;\n      const pageContent = content.substring(start, end).trim();\n      if (pageContent.length > 10) {\n        result.push({ json: { content: pageContent, mimeType: mimeType, source: source, page: boundaries[i].page } });\n      }\n    }\n  }\n}\nreturn result;"
+        "jsCode": "return items.map((item) => { const json = item.json || {}; const cleanText = String(json.content || '').replace(/\\u0000/g, ' ').replace(/\\s+/g, ' ').trim(); const excerpt = cleanText.slice(0, 6000); const fileName = String(json.fileName || json.name || 'documento'); const prompt = [ 'Estrai metadata documentali dal testo fornito.', 'Restituisci SOLO un JSON valido senza markdown e senza testo aggiuntivo.', 'Schema esatto: {\"title\": string, \"category\": string, \"chapter\": string}.', 'Regole:', '- title: usa il titolo reale del documento se identificabile da copertina, intestazione o prime righe; non usare valori generici come google-drive.', '- category: scegli solo uno tra documentazione, procedura, supporto, testo, immagine, generico.', '- chapter: usa il capitolo o la sezione principale visibile nelle prime righe del testo; se non esiste, usa stringa vuota.', '- Se il titolo non e chiaramente nel testo, usa il fileName ripulito dalla estensione.', '', 'fileName: ' + fileName, 'mimeType: ' + String(json.mimeType || 'unknown'), '', 'testo:', excerpt || '(vuoto)' ].join('\\n'); return { json: { ...json, metadataPrompt: prompt }, binary: item.binary }; });"
       },
-      "id": "62d7e6dd-1665-4c0c-afd6-b67111bd6bca",
+      "id": "f14d35a2-8714-47d9-a206-3514dae67bfb",
+      "name": "Build Metadata Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1984,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.metadataPrompt }}",
+        "options": {
+          "systemMessage": "Sei un estrattore di metadata documentali. Rispondi con SOLO JSON valido, senza backtick, senza commenti, senza testo extra. I valori devono essere sintetici e affidabili."
+        }
+      },
+      "id": "be7128f1-9e46-4d67-8abd-1841d81939f9",
+      "name": "Metadata Extractor",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        2192,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "model": "qwen2.5:7b",
+        "options": {}
+      },
+      "id": "fd536413-128b-4530-94e5-01bbd7c935ab",
+      "name": "Ollama Metadata Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        2192,
+        1248
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "yAOEHcQz0aHWLWsS",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const normalize = (value) => String(value || '').toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9\\s-]/g, ' ').replace(/\\s+/g, ' ').trim();\nconst cleanTitle = (value) => String(value || '').replace(/\\.[a-z0-9]{2,5}$/i, '').replace(/[_-]+/g, ' ').replace(/\\s+/g, ' ').trim();\nconst allowedCategories = new Set(['documentazione', 'procedura', 'supporto', 'testo', 'immagine', 'generico']);\n\nreturn items.map((item, i) => {\n  const json = item.json || {};\n\n  // L'agent node non passa i campi originali (content, fileName, mimeType, source).\n  // Li recuperiamo da Build Metadata Prompt tramite $().\n  let orig = {};\n  try {\n    orig = $('Build Metadata Prompt').all()[i]?.json || {};\n  } catch(e) {\n    orig = {};\n  }\n\n  const rawOutput = String(json.output || json.text || json.response || '').trim();\n  const match = rawOutput.match(/{[\\s\\S]*}/);\n  let parsed = {};\n  if (match) {\n    try { parsed = JSON.parse(match[0]); } catch(e) { parsed = {}; }\n  }\n\n  const fileName = cleanTitle(orig.fileName || json.fileName || orig.name || json.name || 'documento');\n  const extractedTitle = cleanTitle(parsed.title || '') || fileName;\n  const extractedCategory = normalize(parsed.category || '');\n  const extractedChapter = cleanTitle(parsed.chapter || '');\n\n  return {\n    json: {\n      ...orig,\n      ...json,\n      extractedTitle,\n      extractedCategory: allowedCategories.has(extractedCategory) ? extractedCategory : '',\n      extractedChapter,\n      metadataExtractionRaw: rawOutput\n    },\n    binary: item.binary\n  };\n});"
+      },
+      "id": "5b0022f2-6ab3-41e8-a03e-5082e9853318",
+      "name": "Parse Metadata Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2528,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const normalize = (value) => String(value || '').toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9\\s-]/g, ' ').replace(/\\s+/g, ' ').trim(); \nconst cleanTitle = (value) => String(value || '').replace(/\\.[a-z0-9]{2,5}$/i, '').replace(/[_-]+/g, ' ').replace(/\\s+/g, ' ').trim(); \nconst detectCategory = (title, mimeType, fallback) => { \n  if (fallback) return fallback; \n  const t = normalize(title); \n  if (t.includes('manuale') || t.includes('guida') || t.includes('policy')) return 'documentazione'; \n  if (t.includes('procedura') || t.includes('processo') || t.includes('workflow')) return 'procedura'; \n  if (t.includes('faq') || t.includes('help') || t.includes('supporto')) return 'supporto'; \n  if (String(mimeType).startsWith('text/')) return 'testo'; \n  if (String(mimeType).startsWith('image/')) return 'immagine'; \n  return 'generico'; \n}; \nconst detectChapter = (text) => { \n  const m = String(text || '').match(/(?:^|\\n)\\s*(?:capitolo|chapter|sezione|section)\\s*([0-9ivxlcdm]+)?\\s*[:.\\-]?\\s*([^\\n]{2,120})/i); \n  if (!m) return null; \n  const p1 = (m[1] || '').trim(); \n  const p2 = (m[2] || '').trim(); \n  return [p1, p2].filter(Boolean).join(' ').trim(); \n}; \nconst result = []; \nfor(const item of items) { \n  const content = String(item.json.content || ''); \n  const mimeType = item.json.mimeType || 'unknown'; \n  const source = item.json.source || 'google-drive'; \n  const fileName = item.json.fileName || item.json.name || 'documento'; \n  const title = cleanTitle(item.json.extractedTitle || fileName); \n  const category = item.json.extractedCategory || detectCategory(title, mimeType, item.json.category); \n  const documentChapter = cleanTitle(item.json.extractedChapter || item.json.chapter || ''); \n  let lastChapter = documentChapter; \n\n  // Strategy 1: form feed (\\f) — common in PDF text extraction via pdfjs\n  const ffPages = content.split('\\f');\n  if (ffPages.length > 1) {\n    for (let i = 0; i < ffPages.length; i++) {\n      const pageContent = ffPages[i].trim();\n      if (pageContent.length > 10) {\n        const det = cleanTitle(detectChapter(pageContent) || '');\n        if (det) lastChapter = det;\n        const chapter = lastChapter || '';\n        result.push({ json: { content: pageContent, mimeType, source, fileName, page: i + 1, category, title, chapter, categoryNorm: normalize(category), titleNorm: normalize(title), chapterNorm: normalize(chapter) } });\n      }\n    }\n    continue;\n  }\n\n  // Strategy 2: standalone page numbers \\n(\\d+)\\n\n\n  const pageRegex = /\\n(\\d{1,4})\\n/g;\n  const boundaries = [];\n  let m2;\n  while ((m2 = pageRegex.exec(content)) !== null) {\n    boundaries.push({ pos: m2.index, page: Number(m2[1]) });\n  }\n  if (boundaries.length >= 2) {\n    for (let i = 0; i < boundaries.length; i++) {\n      const numStr = String(boundaries[i].page);\n      const start = boundaries[i].pos + numStr.length + 2;\n      const end = (i + 1 < boundaries.length) ? boundaries[i + 1].pos : content.length;\n      const pageContent = content.substring(start, end).trim();\n      const det = cleanTitle(detectChapter(pageContent) || '');\n      if (det) lastChapter = det;\n      if (pageContent.length > 10) {\n        const chapter = lastChapter || '';\n        result.push({ json: { content: pageContent, mimeType, source, fileName, page: boundaries[i].page, category, title, chapter, categoryNorm: normalize(category), titleNorm: normalize(title), chapterNorm: normalize(chapter) } });\n      }\n    }\n    continue;\n  }\n\n  // Strategy 3: character-based chunks (~3000 chars per page)\n  const chunkSize = 3000;\n  if (content.length > chunkSize) {\n    let pos = 0;\n    let pageNum = 1;\n    while (pos < content.length) {\n      let end = Math.min(pos + chunkSize, content.length);\n      if (end < content.length) {\n        const searchFrom = Math.max(pos + chunkSize - 400, pos);\n        const slice = content.substring(searchFrom, Math.min(end + 200, content.length));\n        const paraBreak = slice.lastIndexOf('\\n\\n');\n        if (paraBreak !== -1) { end = searchFrom + paraBreak + 2; }\n        else { const lb = slice.lastIndexOf('\\n'); if (lb !== -1) end = searchFrom + lb + 1; }\n      }\n      if (end <= pos) { end = pos + chunkSize; }\n      const pageContent = content.substring(pos, end).trim();\n      if (pageContent.length > 10) {\n        const det = cleanTitle(detectChapter(pageContent) || '');\n        if (det) lastChapter = det;\n        const chapter = lastChapter || '';\n        result.push({ json: { content: pageContent, mimeType, source, fileName, page: pageNum, category, title, chapter, categoryNorm: normalize(category), titleNorm: normalize(title), chapterNorm: normalize(chapter) } });\n        pageNum++;\n      }\n      pos = end;\n    }\n    continue;\n  }\n\n  // Strategy 4: documento breve — singolo chunk, pagina 1\n  const chapter = cleanTitle(detectChapter(content) || lastChapter || '');\n  result.push({ json: { content, mimeType, source, fileName, page: 1, category, title, chapter, categoryNorm: normalize(category), titleNorm: normalize(title), chapterNorm: normalize(chapter) } });\n}\nreturn result;"
+      },
+      "id": "14882442-a87e-421c-84ad-2722ca87ea4d",
       "name": "Split by Page",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2352,
-        800
+        2736,
+        1040
       ]
     },
     {
@@ -215,13 +280,13 @@
         },
         "options": {}
       },
-      "id": "4987fe8b-4d00-4954-acc7-d3e11d5dfdd5",
+      "id": "588c7cdc-0af2-477e-82eb-dacb8b6f171b",
       "name": "Qdrant Insert",
       "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
       "typeVersion": 1.3,
       "position": [
-        2576,
-        880
+        2944,
+        1040
       ],
       "credentials": {
         "qdrantApi": {
@@ -234,13 +299,13 @@
       "parameters": {
         "model": "nomic-embed-text:latest"
       },
-      "id": "6198b0b8-39fc-4fda-ad70-4d686a8381cb",
+      "id": "42cf2608-1860-42a3-baca-c2402cb138ad",
       "name": "Ollama Embeddings Insert",
       "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
       "typeVersion": 1,
       "position": [
-        2592,
-        1104
+        2848,
+        1248
       ],
       "credentials": {
         "ollamaApi": {
@@ -268,18 +333,42 @@
               {
                 "name": "page",
                 "value": "={{ $json.page !== undefined ? $json.page : 0 }}"
+              },
+              {
+                "name": "category",
+                "value": "={{ $json.category || \"generico\" }}"
+              },
+              {
+                "name": "title",
+                "value": "={{ $json.title || $json.fileName || $json.source || \"documento\" }}"
+              },
+              {
+                "name": "chapter",
+                "value": "={{ $json.chapter || \"\" }}"
+              },
+              {
+                "name": "categoryNorm",
+                "value": "={{ $json.categoryNorm || \"generico\" }}"
+              },
+              {
+                "name": "titleNorm",
+                "value": "={{ $json.titleNorm || ($json.title || $json.fileName || $json.source || \"documento\") }}"
+              },
+              {
+                "name": "chapterNorm",
+                "value": "={{ $json.chapterNorm || ($json.chapter || \"\") }}"
               }
             ]
           }
         }
       },
-      "id": "455fb3e4-6220-433d-a851-b42e088384f8",
+      "id": "06462ec0-c03d-4954-ae8d-43b700d2a580",
       "name": "Document Loader",
       "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
       "typeVersion": 1.1,
       "position": [
-        2720,
-        1104
+        3056,
+        1248
       ]
     },
     {
@@ -288,13 +377,13 @@
         "chunkOverlap": 150,
         "options": {}
       },
-      "id": "8fca8da4-3f5b-4359-9131-9031c118b34b",
+      "id": "c3aa520f-93f6-4a65-96dc-5912d75c8c5d",
       "name": "Recursive Character Text Splitter",
       "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
       "typeVersion": 1,
       "position": [
-        2720,
-        1312
+        3056,
+        1424
       ]
     },
     {
@@ -302,52 +391,52 @@
         "operation": "text",
         "options": {}
       },
-      "id": "1699c7ec-cdac-4baa-b279-cf0b966a340d",
+      "id": "3b12c967-7a61-4865-b451-4031c953c88f",
       "name": "Extract Document Text",
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1,
       "position": [
-        1904,
-        848
+        1552,
+        944
       ]
     },
     {
       "parameters": {
         "options": {}
       },
-      "id": "e05d3d2f-6182-4bf7-85fb-817906c7e685",
+      "id": "8d2b51ff-3ad2-493b-8705-663c3f97d950",
       "name": "Image OCR Placeholder",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3,
       "position": [
-        1904,
-        1040
+        1552,
+        1136
       ]
     },
     {
       "parameters": {
         "options": {}
       },
-      "id": "880356b4-ed8f-4aef-bd67-8b899a482ca9",
+      "id": "44588b09-466e-49ba-895d-5108956bc08b",
       "name": "Unsupported File Placeholder",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3,
       "position": [
-        1904,
-        1232
+        1552,
+        1328
       ]
     },
     {
       "parameters": {
         "options": {}
       },
-      "id": "c144d0cb-029d-4dc2-bdc4-cce0a5edf643",
+      "id": "fd54cd77-fbac-446c-aff6-9ebff2afd748",
       "name": "Chat Trigger",
       "type": "@n8n/n8n-nodes-langchain.chatTrigger",
       "typeVersion": 1,
       "position": [
-        1008,
-        1808
+        688,
+        2224
       ],
       "webhookId": "8663f57d-6221-44d8-aa16-f9eddc4ab5ac"
     },
@@ -355,13 +444,13 @@
       "parameters": {
         "jsCode": "return items.map((item) => { const json = item.json || {}; const query = json.chatInput !== undefined ? json.chatInput : (json.query || ''); const source = (json.chatInput !== undefined) ? 'chat' : 'webhook'; const sessionId = json.sessionId || 'default'; return { json: { ...json, query, chatInput: query, source, sessionId } }; });"
       },
-      "id": "1a4007e6-ae45-4cf5-ad3d-7adf63a39d3b",
+      "id": "e3ba3fe1-ab15-40b9-907d-01434f32dd03",
       "name": "Normalize Input",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1232,
-        1904
+        912,
+        2320
       ]
     },
     {
@@ -371,13 +460,13 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "5d3c6d01-e22c-4b4a-8cbf-b7f26066d5ce",
+      "id": "05383f70-76cf-41ea-a3ee-17fb30df8ea7",
       "name": "Webhook MCP",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        1008,
-        2048
+        688,
+        2464
       ],
       "webhookId": "6fd3bd06-7b53-4e75-af1e-d4e235532fe6"
     },
@@ -415,39 +504,39 @@
         },
         "options": {}
       },
-      "id": "6b7fc949-410e-42a2-9dfb-5d61f317a44d",
+      "id": "c31e8ded-b232-401b-94f0-552b244868a7",
       "name": "Has Query?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1456,
-        1904
+        1136,
+        2320
       ]
     },
     {
       "parameters": {
-        "jsCode": "return items.map((item) => { const json = item.json || {}; const q = String(json.query || '').toLowerCase(); const m = q.match(/pagina\\s*(?:n\\.?\\s*)?(\\d{1,4})/i); const requestedPage = m ? Number(m[1]) : null; const searchFilterObj = requestedPage !== null ? { must: [{ key: 'metadata.page', match: { value: requestedPage } }] } : {}; return { json: { ...json, requestedPage, searchFilterObj } }; });"
+        "jsCode": "const normalize = (value) => String(value || '').toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9\\s-]/g, ' ').replace(/\\s+/g, ' ').trim();\nconst readField = (q, labels) => {\n  for (const label of labels) {\n    const rx = new RegExp('(?:^|[\\\\s,;])' + label + '\\\\s*(?:=|:)?\\\\s*([^\\\\n,;]+)', 'i');\n    const m = q.match(rx);\n    if (m && m[1]) return m[1].trim();\n  }\n  return null;\n};\nreturn items.map((item) => {\n  const json = item.json || {};\n  const query = String(json.query || '');\n  const mPage = query.match(/pagina\\s*(?:n\\.?\\s*)?(\\d{1,4})/i);\n  const requestedPage = mPage ? Number(mPage[1]) : null;\n  const requestedCategoryRaw = readField(query, ['categoria', 'category']);\n  const requestedTitleRaw = readField(query, ['titolo', 'title']);\n  const requestedChapterRaw = readField(query, ['capitolo', 'chapter', 'sezione', 'section']);\n  const requestedCategory = requestedCategoryRaw ? normalize(requestedCategoryRaw) : null;\n  const requestedTitle = requestedTitleRaw ? normalize(requestedTitleRaw) : null;\n  const requestedChapter = requestedChapterRaw ? normalize(requestedChapterRaw) : null;\n  const must = [];\n  if (requestedPage !== null) must.push({ key: 'metadata.page', match: { value: requestedPage } });\n  if (requestedCategory) must.push({ key: 'metadata.categoryNorm', match: { value: requestedCategory } });\n  if (requestedTitle) must.push({ key: 'metadata.titleNorm', match: { value: requestedTitle } });\n  if (requestedChapter) must.push({ key: 'metadata.chapterNorm', match: { value: requestedChapter } });\n  const searchFilterObj = must.length > 0 ? { must } : {};\n  return { json: { ...json, requestedPage, requestedCategory, requestedTitle, requestedChapter, searchFilterObj } };\n});"
       },
-      "id": "065fed11-0ef5-4e23-9b14-2bb0869d0575",
+      "id": "5677a165-31d3-4a27-8ce4-0cf8998fd65d",
       "name": "Extract Requested Page",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1680,
-        1760
+        1360,
+        2176
       ]
     },
     {
       "parameters": {
         "jsCode": "return items.map((item) => ({ json: { ...(item.json || {}), error: true, errorCode: 'INVALID_QUERY', output: 'Missing required field \"query\" in JSON body.' } }));"
       },
-      "id": "6df02461-9d4f-418e-b1a5-d3859d6e2fc5",
+      "id": "6fd57f0e-cb99-49a0-8d4b-58c927576bf8",
       "name": "Build Missing Query Error",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1952,
-        2400
+        1632,
+        2816
       ]
     },
     {
@@ -473,13 +562,13 @@
         },
         "options": {}
       },
-      "id": "2a2af381-284b-4b12-8dae-ce4c87caf18f",
+      "id": "786cbdfc-93e2-4054-9829-77e14b8b5ed2",
       "name": "Is Webhook?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        3264,
-        2128
+        2944,
+        2544
       ]
     },
     {
@@ -497,13 +586,13 @@
           "searchFilterJson": "={{ $json.searchFilterObj }}"
         }
       },
-      "id": "79cf7731-6d9d-488c-a32c-9f4d356b363b",
+      "id": "13528473-f733-4913-9825-7b5bd9f5f484",
       "name": "Qdrant Exact Search",
       "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
       "typeVersion": 1.3,
       "position": [
-        1904,
-        1456
+        1584,
+        1952
       ],
       "credentials": {
         "qdrantApi": {
@@ -516,13 +605,13 @@
       "parameters": {
         "model": "nomic-embed-text:latest"
       },
-      "id": "f8df737c-40ef-4183-be1f-5a636fe99a2d",
+      "id": "291af4a3-a889-4267-a097-54995be7e50b",
       "name": "Ollama Embeddings Exact",
       "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
       "typeVersion": 1,
       "position": [
-        1984,
-        1680
+        1664,
+        2096
       ],
       "credentials": {
         "ollamaApi": {
@@ -533,13 +622,13 @@
     },
     {
       "parameters": {},
-      "id": "23511faa-81cc-453b-88ef-15a3ba995579",
+      "id": "7bfc6ac9-1b46-4b50-9deb-7c0950653595",
       "name": "Merge Search Results",
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        2256,
-        1760
+        1936,
+        2176
       ]
     },
     {
@@ -555,13 +644,13 @@
         "topK": 15,
         "options": {}
       },
-      "id": "e66803a9-c4e0-4888-9662-ee40b8a567b5",
+      "id": "71f3464a-e605-4e70-98d7-44d580dd8f97",
       "name": "Qdrant Semantic Search",
       "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
       "typeVersion": 1.3,
       "position": [
-        1904,
-        1968
+        1584,
+        2384
       ],
       "credentials": {
         "qdrantApi": {
@@ -574,13 +663,13 @@
       "parameters": {
         "model": "nomic-embed-text:latest"
       },
-      "id": "0a93fec3-66ed-4bd5-9cf5-f530ca80b32a",
+      "id": "6745dd14-caff-47cd-9792-a14985fcbdb2",
       "name": "Ollama Embeddings Semantic",
       "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
       "typeVersion": 1,
       "position": [
-        1984,
-        2192
+        1664,
+        2608
       ],
       "credentials": {
         "ollamaApi": {
@@ -591,28 +680,28 @@
     },
     {
       "parameters": {
-        "jsCode": "const req = $('Extract Requested Page').first().json.requestedPage;\nconst seen = new Set();\nconst unique = [];\nfor (const item of items) {\n  const doc = item.json?.document || {};\n  const text = String(doc.pageContent || item.json?.pageContent || item.json?.text || '');\n  if (!seen.has(text)) { seen.add(text); unique.push(item); }\n}\nconst withPage = unique.map((item, idx) => {\n  const doc = item.json?.document || {};\n  const meta = doc.metadata || item.json?.metadata || {};\n  const text = String(doc.pageContent || item.json?.pageContent || item.json?.text || '');\n  const metaPage = (meta.page !== undefined && meta.page !== null && Number(meta.page) !== 0) ? Number(meta.page) : null;\n  const textMatch = text.match(/^\\s*(\\d{1,4})\\s*\\n/);\n  const textPage = textMatch ? Number(textMatch[1]) : null;\n  const chunkPage = metaPage !== null ? metaPage : textPage;\n  const distance = (req && chunkPage) ? Math.abs(req - chunkPage) : 999;\n  const base = Number(item.json?.score ?? 0);\n  const pageBoost = (req && chunkPage === req) ? 1 : 0;\n  const proximityBoost = (req && chunkPage && distance <= 2) ? (0.2 - (distance * 0.05)) : 0;\n  const finalScore = base + pageBoost + proximityBoost;\n  return { ...item, json: { ...item.json, chunkPage: chunkPage, pageDistance: distance, finalScore: finalScore, rank: idx } };\n});\nwithPage.sort((a, b) => b.json.finalScore - a.json.finalScore);\nreturn withPage.slice(0, 12);"
+        "jsCode": "const normalize = (value) => String(value || '').toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9\\s-]/g, ' ').replace(/\\s+/g, ' ').trim();\nconst input = $('Extract Requested Page').first().json;\nconst reqPage = input.requestedPage;\nconst reqCategory = input.requestedCategory || null;\nconst reqTitle = input.requestedTitle || null;\nconst reqChapter = input.requestedChapter || null;\nconst seen = new Set();\nconst unique = [];\nfor (const item of items) {\n  const doc = item.json?.document || {};\n  const text = String(doc.pageContent || item.json?.pageContent || item.json?.text || '');\n  if (!seen.has(text)) { seen.add(text); unique.push(item); }\n}\nconst rescored = unique.map((item, idx) => {\n  const doc = item.json?.document || {};\n  const meta = doc.metadata || item.json?.metadata || {};\n  const text = String(doc.pageContent || item.json?.pageContent || item.json?.text || '');\n  const metaPage = (meta.page !== undefined && meta.page !== null && Number(meta.page) !== 0) ? Number(meta.page) : null;\n  const textMatch = text.match(/^\\s*(\\d{1,4})\\s*\\n/);\n  const textPage = textMatch ? Number(textMatch[1]) : null;\n  const chunkPage = metaPage !== null ? metaPage : textPage;\n  const chunkCategory = normalize(meta.categoryNorm || meta.category || '');\n  const chunkTitle = normalize(meta.titleNorm || meta.title || meta.source || '');\n  const chunkChapter = normalize(meta.chapterNorm || meta.chapter || '');\n  const distance = (reqPage && chunkPage) ? Math.abs(reqPage - chunkPage) : 999;\n  const base = Number(item.json?.score ?? 0);\n  const pageBoost = (reqPage && chunkPage === reqPage) ? 1 : 0;\n  const proximityBoost = (reqPage && chunkPage && distance <= 2) ? (0.2 - (distance * 0.05)) : 0;\n  const categoryBoost = (reqCategory && chunkCategory === reqCategory) ? 0.8 : 0;\n  const titleBoost = (reqTitle && chunkTitle.includes(reqTitle)) ? 0.9 : 0;\n  const chapterBoost = (reqChapter && chunkChapter.includes(reqChapter)) ? 0.7 : 0;\n  const structureBoost = categoryBoost + titleBoost + chapterBoost;\n  const finalScore = base + pageBoost + proximityBoost + structureBoost;\n  return {\n    ...item,\n    json: {\n      ...item.json,\n      chunkPage: chunkPage,\n      chunkCategory: chunkCategory || null,\n      chunkTitle: chunkTitle || null,\n      chunkChapter: chunkChapter || null,\n      pageDistance: distance,\n      structureBoost: structureBoost,\n      finalScore: finalScore,\n      rank: idx\n    }\n  };\n});\nrescored.sort((a, b) => b.json.finalScore - a.json.finalScore);\nreturn rescored.slice(0, 12);"
       },
-      "id": "428a5dd7-a008-455b-8a8b-214d183ec641",
+      "id": "cd7e61c0-2bea-483e-afd6-ccca6c72faa8",
       "name": "Page Aware Rescore",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2480,
-        1760
+        2160,
+        2176
       ]
     },
     {
       "parameters": {
-        "jsCode": "const input = $('Extract Requested Page').first().json;\nconst req = input.requestedPage;\nconst query = input.query || '';\nconst parsed = items.map((i, idx) => {\n  const doc = i.json?.document || {};\n  const meta = doc.metadata || i.json?.metadata || {};\n  const text = (doc.pageContent || i.json?.pageContent || i.json?.text || '').trim();\n  const page = i.json?.chunkPage ?? null;\n  const dist = i.json?.pageDistance ?? 999;\n  return { idx: idx + 1, source: meta.source || i.json?.source || 'unknown', page: page, dist: dist, text: text };\n}).filter(c => c.text);\nconst exact = req ? parsed.filter(c => c.page === req) : [];\nconst near = req ? parsed.filter(c => c.page !== req && c.dist <= 2) : [];\nconst generic = parsed;\nconst chosen = (exact.length > 0 ? exact : (near.length > 0 ? near : generic)).slice(0, 8);\nconst context = chosen.map(c => '[' + c.idx + '] (source: ' + c.source + ', page: ' + (c.page ?? 'n/a') + ') ' + c.text).join('\\n\\n---\\n\\n');\nconst pageHint = req ? ('Domanda focalizzata su pagina: ' + req + '.\\n') : '';\nconst tier = exact.length > 0 ? 'exact' : (near.length > 0 ? 'proximity' : 'semantic');\nconst fallback = req ? 'Nessun chunk esatto trovato; uso i chunk semanticamente piu vicini.' : 'Nessuna pagina specifica richiesta.';\nconst prompt = context ? 'Sei un assistente RAG. Rispondi in italiano usando SOLO il contesto seguente. Se non trovi la risposta nel contesto, dillo chiaramente.\\n\\n' + pageHint + 'Contesto:\\n' + context + '\\n\\nDomanda: ' + query : 'Contesto non disponibile. ' + fallback + ' Domanda: ' + query;\nreturn [{ json: { ...input, chatInput: prompt, contextChunks: chosen.length, usedExactPage: exact.length > 0, exactPageChunks: exact.length, nearPageChunks: near.length, retrievalTier: tier } }];"
+        "jsCode": "const input = $('Extract Requested Page').first().json;\nconst reqPage = input.requestedPage;\nconst reqCategory = input.requestedCategory || null;\nconst reqTitle = input.requestedTitle || null;\nconst reqChapter = input.requestedChapter || null;\nconst query = input.query || '';\nconst parsed = items.map((i, idx) => {\n  const doc = i.json?.document || {};\n  const meta = doc.metadata || i.json?.metadata || {};\n  const text = (doc.pageContent || i.json?.pageContent || i.json?.text || '').trim();\n  const page = i.json?.chunkPage ?? null;\n  const dist = i.json?.pageDistance ?? 999;\n  const category = i.json?.chunkCategory || meta.categoryNorm || meta.category || null;\n  const title = i.json?.chunkTitle || meta.titleNorm || meta.title || meta.source || null;\n  const chapter = i.json?.chunkChapter || meta.chapterNorm || meta.chapter || null;\n  const structureBoost = Number(i.json?.structureBoost || 0);\n  return { idx: idx + 1, source: meta.source || i.json?.source || 'unknown', category, title, chapter, page, dist, structureBoost, text };\n}).filter(c => c.text);\nconst strict = parsed.filter(c => (!reqCategory || c.category === reqCategory) && (!reqTitle || String(c.title || '').includes(reqTitle)) && (!reqChapter || String(c.chapter || '').includes(reqChapter)) && (!reqPage || c.page === reqPage));\nconst nearPage = reqPage ? parsed.filter(c => c.page !== reqPage && c.dist <= 2) : [];\nconst generic = parsed;\nconst chosen = (strict.length > 0 ? strict : (nearPage.length > 0 ? nearPage : generic)).slice(0, 8);\nconst context = chosen.map(c => '[' + c.idx + '] (source: ' + c.source + ', category: ' + (c.category || 'n/a') + ', title: ' + (c.title || 'n/a') + ', chapter: ' + (c.chapter || 'n/a') + ', page: ' + (c.page ?? 'n/a') + ') ' + c.text).join('\\n\\n---\\n\\n');\nconst constraints = [\n  reqCategory ? ('categoria=' + reqCategory) : null,\n  reqTitle ? ('titolo=' + reqTitle) : null,\n  reqChapter ? ('capitolo=' + reqChapter) : null,\n  reqPage ? ('pagina=' + reqPage) : null\n].filter(Boolean).join(', ');\nconst filterHint = constraints ? ('Filtri richiesti: ' + constraints + '.\\n') : 'Nessun filtro strutturato richiesto.\\n';\nconst tier = strict.length > 0 ? 'structured_exact' : (nearPage.length > 0 ? 'proximity' : 'semantic');\nconst fallback = constraints ? 'Nessun chunk perfettamente aderente ai filtri; uso i chunk semanticamente piu vicini.' : 'Uso retrieval semantico standard.';\nconst prompt = context ? 'Sei un assistente RAG. Rispondi in italiano usando SOLO il contesto seguente. Se non trovi la risposta nel contesto, dillo chiaramente.\\n\\n' + filterHint + 'Contesto:\\n' + context + '\\n\\nDomanda: ' + query : 'Contesto non disponibile. ' + fallback + ' Domanda: ' + query;\nreturn [{ json: { ...input, chatInput: prompt, contextChunks: chosen.length, usedExactPage: !!(reqPage && strict.some(c => c.page === reqPage)), exactPageChunks: reqPage ? strict.filter(c => c.page === reqPage).length : 0, nearPageChunks: nearPage.length, retrievalTier: tier } }];"
       },
-      "id": "c662c99e-de84-4933-9d20-2d0e7f1da099",
+      "id": "16bcadbe-2959-4db6-88e7-374874daf7d4",
       "name": "Build Final Prompt",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2704,
-        1760
+        2384,
+        2176
       ]
     },
     {
@@ -620,16 +709,16 @@
         "promptType": "define",
         "text": "={{ $json.chatInput }}",
         "options": {
-          "systemMessage": "Rispondi solo usando il contesto fornito nel prompt. Non inventare informazioni. Se la domanda chiede una pagina specifica e non e presente nel contesto, dichiaralo esplicitamente."
+          "systemMessage": "Rispondi solo usando il contesto fornito nel prompt. Non inventare informazioni. Rispetta priorita di retrieval su categoria, titolo, capitolo e pagina. Se i filtri richiesti non sono supportati dal contesto recuperato, dichiaralo esplicitamente prima della risposta."
         }
       },
-      "id": "32def4b6-55df-4cf1-8421-d26d7e47b728",
+      "id": "99136db8-25aa-42ba-ad94-f52876b06f22",
       "name": "AI Agent",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2,
       "position": [
-        2928,
-        1760
+        2608,
+        2176
       ]
     },
     {
@@ -637,13 +726,13 @@
         "model": "llama3:8b",
         "options": {}
       },
-      "id": "2a7a8123-6f08-4fb9-b42e-844a092a2eb7",
+      "id": "ad5a9935-e355-4a54-9210-b783d56550fb",
       "name": "Ollama Chat Model",
       "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
       "typeVersion": 1,
       "position": [
-        2944,
-        1984
+        2624,
+        2400
       ],
       "credentials": {
         "ollamaApi": {
@@ -654,13 +743,13 @@
     },
     {
       "parameters": {},
-      "id": "b4d82dc0-7763-4d52-948b-bf56d5458573",
+      "id": "e8a88725-dd31-42b1-89e6-4a950939347a",
       "name": "Memory",
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1,
       "position": [
-        3072,
-        1984
+        2752,
+        2400
       ]
     },
     {
@@ -671,26 +760,26 @@
           "responseCode": "={{ $json.error ? 400 : 200 }}"
         }
       },
-      "id": "11939480-4aa4-4a77-bd4f-c2ca6b69586b",
+      "id": "f088ca62-70de-4ceb-96a7-03eacf4b1937",
       "name": "Respond (MCP)",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1,
       "position": [
-        3504,
-        1808
+        3184,
+        2224
       ]
     },
     {
       "parameters": {
         "jsCode": "return items.map((item) => ({ json: { ...(item.json || {}), output: item.json?.output || 'Missing required field \"query\" in JSON body.' } }));"
       },
-      "id": "4c0eca3a-2241-4a09-b509-24b51ebb74a2",
+      "id": "79b5e33f-b22e-469f-97d2-9d00c444dc15",
       "name": "Respond (Chat)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3504,
-        2000
+        3184,
+        2416
       ]
     },
     {
@@ -706,14 +795,23 @@
       "type": "n8n-nodes-base.evaluation",
       "typeVersion": 4.8,
       "position": [
-        3296,
-        1616
+        3024,
+        2048
       ],
-      "id": "22663efd-e259-437d-92f5-571b0b0b06ee",
+      "id": "41790736-d1c4-4673-8093-12ce2ca6b2ce",
       "name": "Evaluation"
     }
   ],
-  "pinData": {},
+  "pinData": {
+    "Manual Trigger": [
+      {
+        "json": {},
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
   "connections": {
     "Manual Trigger": {
       "main": [
@@ -795,12 +893,51 @@
       "main": [
         [
           {
-            "node": "Split by Page",
+            "node": "Build Metadata Prompt",
             "type": "main",
             "index": 0
-          },
+          }
+        ]
+      ]
+    },
+    "Build Metadata Prompt": {
+      "main": [
+        [
           {
-            "node": "Qdrant Insert",
+            "node": "Metadata Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Metadata Extractor": {
+      "main": [
+        [
+          {
+            "node": "Parse Metadata Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Metadata Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Metadata Extractor",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Metadata Output": {
+      "main": [
+        [
+          {
+            "node": "Split by Page",
             "type": "main",
             "index": 0
           }
@@ -1106,10 +1243,10 @@
     "availableInMCP": true,
     "timeSavedPerExecution": 1
   },
-  "versionId": "bd63ef6c-6b5d-44ed-96d7-9e77da882228",
+  "versionId": "d2a85919-371b-48c2-b356-4bc81f338455",
   "meta": {
     "instanceId": "f21fa4fef18b10646d876f939b87f4b24c505e6bccb07b0dd50854e684831e62"
   },
-  "id": "b5f5e4hF7wf7RfEw",
+  "id": "ltxthtv2ChvGTC2S",
   "tags": []
 }
