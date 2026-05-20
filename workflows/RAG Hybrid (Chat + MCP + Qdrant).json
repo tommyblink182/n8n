@@ -1,0 +1,1115 @@
+{
+  "name": "RAG Hybrid (Chat + MCP + Qdrant)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Pipeline setup\n- n8n reachable from this workflow.\n- Qdrant API credentials configured in Qdrant nodes.\n- Ollama endpoint/model active: nomic-embed-text:latest and llama3:8b.\n- Google Drive credentials valid and fileId set in Download File.\n- Ingestion routing: pdf -> Split by Page, text/doc -> direct extract, image -> OCR placeholder, other -> fallback placeholder.",
+        "height": 288,
+        "width": 768
+      },
+      "id": "eb56eab4-c8e7-4283-be24-ea3782d2bddc",
+      "name": "NOTE - Pipeline Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Qdrant create/reset collection n8n_rag_hybrid\nCreate:\n```bash\ncurl -X PUT http://qdrant:6333/collections/n8n_rag_hybrid -H \"Content-Type: application/json\" -d \"{\\\"vectors\\\":{\\\"size\\\":768,\\\"distance\\\":\\\"Cosine\\\"}}\"\n```\nReset all points:\n```bash\ncurl -X POST http://qdrant:6333/collections/n8n_rag_hybrid/points/delete -H \"Content-Type: application/json\" -d \"{\\\"filter\\\":{}}\"\n```\nDelete and recreate:\n```bash\ncurl -X DELETE http://qdrant:6333/collections/n8n_rag_hybrid\n# then run Create command again\n```\nAfter reset/recreate run Manual Trigger to reingest data.",
+        "height": 384,
+        "width": 1424
+      },
+      "id": "f0391842-639c-4c5f-8619-1f1ca46f6c39",
+      "name": "NOTE - Qdrant Collection",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        368
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "6c19fffc-e6ca-4c88-9ac9-6a0a81b482e6",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        1008,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": "={{ \"1GRiKFl4O7iT7_6fStIIaKtwBG9cEGHpW\" }}",
+        "options": {}
+      },
+      "id": "f8090312-d3c1-4904-a182-e2d3ec8651f4",
+      "name": "Download File",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1232,
+        944
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "VDsUBkTXJYs2iZGp",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map((item) => { const json = item.json || {}; const binary = item.binary || {}; const binData = binary.data || {}; const mime = String(json.mimeType || binData.mimeType || '').toLowerCase(); const ext = String(json.fileExtension || json.extension || '').toLowerCase(); const isPdf = mime === 'application/pdf' || ext === 'pdf'; const isImage = mime.startsWith('image/'); const isText = mime.startsWith('text/') || mime.includes('officedocument') || mime.includes('msword') || mime.includes('rtf') || ['txt','md','csv','doc','docx','rtf','odt'].includes(ext); const ingestType = isPdf ? 'pdf' : (isText ? 'text' : (isImage ? 'image' : 'other')); return { json: { ...json, ingestType, mimeType: json.mimeType || binData.mimeType || 'unknown' }, binary }; });"
+      },
+      "id": "1c788bf4-829d-48e0-ae5d-0d4ec54c824d",
+      "name": "Detect File Type",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1456,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.ingestType }}",
+                    "rightValue": "pdf",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "pdf"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.ingestType }}",
+                    "rightValue": "text",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "text"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.ingestType }}",
+                    "rightValue": "image",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "image"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "4f9bd928-1590-4d3d-9f7d-cb15873e36ea",
+      "name": "Route by Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        1680,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "id": "533dd11f-47ee-4354-ae63-d2745f4097ba",
+      "name": "Extract PDF Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        1904,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map((item) => { const json = item.json || {}; const binary = item.binary || {}; const binData = binary.data || {}; const content = json.content ?? json.data ?? json.text ?? ''; const mimeType = json.mimeType ?? binData.mimeType ?? 'unknown'; const source = json.name ?? 'google-drive'; return { json: { ...json, content, mimeType, source }, binary }; });"
+      },
+      "id": "afff2bd3-ccf1-4d5f-8be2-70f2c7f08956",
+      "name": "Normalize Ingest Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2128,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = [];\nfor (const item of items) {\n  const content = String(item.json.content || '');\n  const mimeType = item.json.mimeType || 'unknown';\n  const source = item.json.source || 'google-drive';\n  const pageRegex = /\\n(\\d{1,4})\\n/g;\n  const boundaries = [];\n  let m;\n  while ((m = pageRegex.exec(content)) !== null) {\n    boundaries.push({ pos: m.index, page: Number(m[1]) });\n  }\n  if (boundaries.length === 0) {\n    result.push({ json: { content: content, mimeType: mimeType, source: source, page: 0 } });\n  } else {\n    for (let i = 0; i < boundaries.length; i++) {\n      const numStr = String(boundaries[i].page);\n      const start = boundaries[i].pos + numStr.length + 2;\n      const end = (i + 1 < boundaries.length) ? boundaries[i + 1].pos : content.length;\n      const pageContent = content.substring(start, end).trim();\n      if (pageContent.length > 10) {\n        result.push({ json: { content: pageContent, mimeType: mimeType, source: source, page: boundaries[i].page } });\n      }\n    }\n  }\n}\nreturn result;"
+      },
+      "id": "8f9601c2-3223-4436-bf80-98d66d2d10fc",
+      "name": "Split by Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2352,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "n8n_rag_hybrid",
+          "mode": "list",
+          "cachedResultName": "n8n_rag_hybrid"
+        },
+        "options": {}
+      },
+      "id": "7e6239b7-69f5-484c-86bc-8da1516816e3",
+      "name": "Qdrant Insert",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        2576,
+        880
+      ],
+      "credentials": {
+        "qdrantApi": {
+          "id": "AUS4e401tNItrEjD",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "id": "c9ac55d9-5ff4-4374-a257-7415c8d70a15",
+      "name": "Ollama Embeddings Insert",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        2592,
+        1104
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "yAOEHcQz0aHWLWsS",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.content || $json.text || \"\" }}",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "source",
+                "value": "={{ $json.source || \"google-drive\" }}"
+              },
+              {
+                "name": "mimeType",
+                "value": "={{ $json.mimeType || \"unknown\" }}"
+              },
+              {
+                "name": "page",
+                "value": "={{ $json.page !== undefined ? $json.page : 0 }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "848077ac-0cc5-406b-9e0a-a6892bb8638b",
+      "name": "Document Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        2720,
+        1104
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 800,
+        "chunkOverlap": 150,
+        "options": {}
+      },
+      "id": "cd9b4777-b85a-46be-890c-e2ad87bfc083",
+      "name": "Recursive Character Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        2720,
+        1312
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "options": {}
+      },
+      "id": "e9d3595c-28dd-484e-8d6b-bd81a49dfc2a",
+      "name": "Extract Document Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        1904,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "08464091-2db5-49f0-8613-68d3fc96a39d",
+      "name": "Image OCR Placeholder",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [
+        1904,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "1efc417e-be69-4213-99e0-6a535fbc9c63",
+      "name": "Unsupported File Placeholder",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [
+        1904,
+        1232
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "d1fd1033-48b9-4c55-a7c2-a0acc49e07b2",
+      "name": "Chat Trigger",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1,
+      "position": [
+        1008,
+        1808
+      ],
+      "webhookId": "e2603d7f-a79f-4880-bebd-5789b8094b63"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map((item) => { const json = item.json || {}; const query = json.chatInput !== undefined ? json.chatInput : (json.query || ''); const source = (json.chatInput !== undefined) ? 'chat' : 'webhook'; const sessionId = json.sessionId || 'default'; return { json: { ...json, query, chatInput: query, source, sessionId } }; });"
+      },
+      "id": "63d8a971-a620-40da-a6cb-c115f293dd70",
+      "name": "Normalize Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1232,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rag",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "2fd7f36a-2d08-4380-a531-26ef40f773f2",
+      "name": "Webhook MCP",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        1008,
+        2048
+      ],
+      "webhookId": "3865a0b8-466d-4ce2-822f-79c355e4771e"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b4c2ef39-6073-4bd8-bc67-b12121ef6f06",
+              "leftValue": "={{ $json.query }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            },
+            {
+              "leftValue": "={{ $json.query }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "id": "4877b12b-5218-404b-8cf7-4dcb8299b48c"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a3650b58-5590-4f04-bd17-d0fea5d30fe2",
+      "name": "Has Query?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1456,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map((item) => { const json = item.json || {}; const q = String(json.query || '').toLowerCase(); const m = q.match(/pagina\\s*(?:n\\.?\\s*)?(\\d{1,4})/i); const requestedPage = m ? Number(m[1]) : null; const searchFilterObj = requestedPage !== null ? { must: [{ key: 'metadata.page', match: { value: requestedPage } }] } : {}; return { json: { ...json, requestedPage, searchFilterObj } }; });"
+      },
+      "id": "f23ed98d-24d8-42c7-91bf-3b4ec8af8beb",
+      "name": "Extract Requested Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        1760
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map((item) => ({ json: { ...(item.json || {}), error: true, errorCode: 'INVALID_QUERY', output: 'Missing required field \"query\" in JSON body.' } }));"
+      },
+      "id": "a4b61846-20f2-453d-8577-20f4dcf40e23",
+      "name": "Build Missing Query Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1952,
+        2400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.source }}",
+              "rightValue": "webhook",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c1e25d14-fd39-419c-b7cf-111abf6c9385",
+      "name": "Is Webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3264,
+        2128
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "n8n_rag_hybrid",
+          "mode": "list",
+          "cachedResultName": "n8n_rag_hybrid"
+        },
+        "prompt": "={{ $json.query }}",
+        "topK": 8,
+        "options": {
+          "searchFilterJson": "={{ $json.searchFilterObj }}"
+        }
+      },
+      "id": "0f9e80c3-efa9-4d90-813b-aa7bda623562",
+      "name": "Qdrant Exact Search",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        1904,
+        1456
+      ],
+      "credentials": {
+        "qdrantApi": {
+          "id": "AUS4e401tNItrEjD",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "id": "c6a1956d-521d-4c89-a223-89660f1ef0df",
+      "name": "Ollama Embeddings Exact",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        1984,
+        1680
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "yAOEHcQz0aHWLWsS",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "223565a7-1c11-4040-b045-c104130f47e2",
+      "name": "Merge Search Results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2256,
+        1760
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "n8n_rag_hybrid",
+          "mode": "list",
+          "cachedResultName": "n8n_rag_hybrid"
+        },
+        "prompt": "={{ $json.query }}",
+        "topK": 15,
+        "options": {}
+      },
+      "id": "260cef8f-15bc-47e9-8f7e-f56683d18a8a",
+      "name": "Qdrant Semantic Search",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        1904,
+        1968
+      ],
+      "credentials": {
+        "qdrantApi": {
+          "id": "AUS4e401tNItrEjD",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "id": "f55c7397-af3f-476f-adfb-04ce2bcb97b4",
+      "name": "Ollama Embeddings Semantic",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        1984,
+        2192
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "yAOEHcQz0aHWLWsS",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $('Extract Requested Page').first().json.requestedPage;\nconst seen = new Set();\nconst unique = [];\nfor (const item of items) {\n  const doc = item.json?.document || {};\n  const text = String(doc.pageContent || item.json?.pageContent || item.json?.text || '');\n  if (!seen.has(text)) { seen.add(text); unique.push(item); }\n}\nconst withPage = unique.map((item, idx) => {\n  const doc = item.json?.document || {};\n  const meta = doc.metadata || item.json?.metadata || {};\n  const text = String(doc.pageContent || item.json?.pageContent || item.json?.text || '');\n  const metaPage = (meta.page !== undefined && meta.page !== null && Number(meta.page) !== 0) ? Number(meta.page) : null;\n  const textMatch = text.match(/^\\s*(\\d{1,4})\\s*\\n/);\n  const textPage = textMatch ? Number(textMatch[1]) : null;\n  const chunkPage = metaPage !== null ? metaPage : textPage;\n  const distance = (req && chunkPage) ? Math.abs(req - chunkPage) : 999;\n  const base = Number(item.json?.score ?? 0);\n  const pageBoost = (req && chunkPage === req) ? 1 : 0;\n  const proximityBoost = (req && chunkPage && distance <= 2) ? (0.2 - (distance * 0.05)) : 0;\n  const finalScore = base + pageBoost + proximityBoost;\n  return { ...item, json: { ...item.json, chunkPage: chunkPage, pageDistance: distance, finalScore: finalScore, rank: idx } };\n});\nwithPage.sort((a, b) => b.json.finalScore - a.json.finalScore);\nreturn withPage.slice(0, 12);"
+      },
+      "id": "51cc1f52-ed6b-49be-a241-24e749a11cf4",
+      "name": "Page Aware Rescore",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2480,
+        1760
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $('Extract Requested Page').first().json;\nconst req = input.requestedPage;\nconst query = input.query || '';\nconst parsed = items.map((i, idx) => {\n  const doc = i.json?.document || {};\n  const meta = doc.metadata || i.json?.metadata || {};\n  const text = (doc.pageContent || i.json?.pageContent || i.json?.text || '').trim();\n  const page = i.json?.chunkPage ?? null;\n  const dist = i.json?.pageDistance ?? 999;\n  return { idx: idx + 1, source: meta.source || i.json?.source || 'unknown', page: page, dist: dist, text: text };\n}).filter(c => c.text);\nconst exact = req ? parsed.filter(c => c.page === req) : [];\nconst near = req ? parsed.filter(c => c.page !== req && c.dist <= 2) : [];\nconst generic = parsed;\nconst chosen = (exact.length > 0 ? exact : (near.length > 0 ? near : generic)).slice(0, 8);\nconst context = chosen.map(c => '[' + c.idx + '] (source: ' + c.source + ', page: ' + (c.page ?? 'n/a') + ') ' + c.text).join('\\n\\n---\\n\\n');\nconst pageHint = req ? ('Domanda focalizzata su pagina: ' + req + '.\\n') : '';\nconst tier = exact.length > 0 ? 'exact' : (near.length > 0 ? 'proximity' : 'semantic');\nconst fallback = req ? 'Nessun chunk esatto trovato; uso i chunk semanticamente piu vicini.' : 'Nessuna pagina specifica richiesta.';\nconst prompt = context ? 'Sei un assistente RAG. Rispondi in italiano usando SOLO il contesto seguente. Se non trovi la risposta nel contesto, dillo chiaramente.\\n\\n' + pageHint + 'Contesto:\\n' + context + '\\n\\nDomanda: ' + query : 'Contesto non disponibile. ' + fallback + ' Domanda: ' + query;\nreturn [{ json: { ...input, chatInput: prompt, contextChunks: chosen.length, usedExactPage: exact.length > 0, exactPageChunks: exact.length, nearPageChunks: near.length, retrievalTier: tier } }];"
+      },
+      "id": "e6db9f26-78a1-4f49-9af7-de415571059a",
+      "name": "Build Final Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2704,
+        1760
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "Rispondi solo usando il contesto fornito nel prompt. Non inventare informazioni. Se la domanda chiede una pagina specifica e non e presente nel contesto, dichiaralo esplicitamente."
+        }
+      },
+      "id": "a45ea2f0-b357-47ff-87bd-2b09c8a504b2",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        2928,
+        1760
+      ]
+    },
+    {
+      "parameters": {
+        "model": "llama3:8b",
+        "options": {}
+      },
+      "id": "2ad224a2-ef31-4eef-9228-652b231782c5",
+      "name": "Ollama Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        2944,
+        1984
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "yAOEHcQz0aHWLWsS",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "b8c67568-28b0-40f9-9474-a82e180e4bce",
+      "name": "Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1,
+      "position": [
+        3072,
+        1984
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.error ? { ok: false, error: { code: $json.errorCode || \"INVALID_REQUEST\", message: $json.output || \"Invalid request\" } } : { ok: true, answer: $json.output || \"\", contextChunks: $json.contextChunks || 0, usedExactPage: !!$json.usedExactPage, exactPageChunks: $json.exactPageChunks || 0, nearPageChunks: $json.nearPageChunks || 0, retrievalTier: $json.retrievalTier || \"semantic\" }) }}",
+        "options": {
+          "responseCode": "={{ $json.error ? 400 : 200 }}"
+        }
+      },
+      "id": "a17aa79c-e92f-477c-bdb3-c3c1d2fb121d",
+      "name": "Respond (MCP)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        3504,
+        1808
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map((item) => ({ json: { ...(item.json || {}), output: item.json?.output || 'Missing required field \"query\" in JSON body.' } }));"
+      },
+      "id": "71f8b110-3294-46ba-9c8a-51d39cf313ed",
+      "name": "Respond (Chat)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3504,
+        2000
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "bQk7Dufw5o3ojoEz",
+          "mode": "list",
+          "cachedResultName": "Evaluation",
+          "cachedResultUrl": "/projects/UV6jKi2rCckALQvg/datatables/bQk7Dufw5o3ojoEz"
+        }
+      },
+      "type": "n8n-nodes-base.evaluation",
+      "typeVersion": 4.8,
+      "position": [
+        3296,
+        1616
+      ],
+      "id": "d3715866-89b5-4d82-9fbc-e98f79ad096e",
+      "name": "Evaluation"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Download File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download File": {
+      "main": [
+        [
+          {
+            "node": "Detect File Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect File Type": {
+      "main": [
+        [
+          {
+            "node": "Route by Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Type": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract Document Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Image OCR Placeholder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unsupported File Placeholder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Normalize Ingest Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Ingest Text": {
+      "main": [
+        [
+          {
+            "node": "Split by Page",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Qdrant Insert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split by Page": {
+      "main": [
+        [
+          {
+            "node": "Qdrant Insert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Embeddings Insert": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Insert",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Document Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Qdrant Insert",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Document Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Document Text": {
+      "main": [
+        [
+          {
+            "node": "Normalize Ingest Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image OCR Placeholder": {
+      "main": [
+        [
+          {
+            "node": "Normalize Ingest Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unsupported File Placeholder": {
+      "main": [
+        [
+          {
+            "node": "Normalize Ingest Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Input": {
+      "main": [
+        [
+          {
+            "node": "Has Query?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook MCP": {
+      "main": [
+        [
+          {
+            "node": "Normalize Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Query?": {
+      "main": [
+        [
+          {
+            "node": "Extract Requested Page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Missing Query Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Requested Page": {
+      "main": [
+        [
+          {
+            "node": "Qdrant Exact Search",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Qdrant Semantic Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Missing Query Error": {
+      "main": [
+        [
+          {
+            "node": "Is Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Webhook?": {
+      "main": [
+        [
+          {
+            "node": "Respond (MCP)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond (Chat)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Exact Search": {
+      "main": [
+        [
+          {
+            "node": "Merge Search Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Embeddings Exact": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Exact Search",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Search Results": {
+      "main": [
+        [
+          {
+            "node": "Page Aware Rescore",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Semantic Search": {
+      "main": [
+        [
+          {
+            "node": "Merge Search Results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Ollama Embeddings Semantic": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Semantic Search",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Page Aware Rescore": {
+      "main": [
+        [
+          {
+            "node": "Build Final Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Final Prompt": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Is Webhook?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Evaluation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "1D89Q0ljEeRChJXx",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true,
+    "timeSavedPerExecution": 1
+  },
+  "versionId": "a8f8cc5f-9f8b-4029-93aa-04467fca38d4",
+  "meta": {
+    "instanceId": "f21fa4fef18b10646d876f939b87f4b24c505e6bccb07b0dd50854e684831e62"
+  },
+  "id": "2jNwcyvyUs2tmYy0",
+  "tags": []
+}
