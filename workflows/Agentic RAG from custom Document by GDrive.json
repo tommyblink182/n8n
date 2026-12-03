@@ -225,7 +225,7 @@
     },
     {
       "parameters": {
-        "model": "qwen2.5:7b",
+        "model": "qwen3.5:9b",
         "options": {}
       },
       "id": "fd536413-128b-4530-94e5-01bbd7c935ab",
@@ -723,7 +723,7 @@
     },
     {
       "parameters": {
-        "model": "llama3:8b",
+        "model": "llama3.1:8b",
         "options": {}
       },
       "id": "ad5a9935-e355-4a54-9210-b783d56550fb",
@@ -731,7 +731,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
       "typeVersion": 1,
       "position": [
-        2624,
+        2608,
         2400
       ],
       "credentials": {
@@ -1243,10 +1243,11 @@
     "availableInMCP": true,
     "timeSavedPerExecution": 1
   },
-  "versionId": "d2a85919-371b-48c2-b356-4bc81f338455",
+  "versionId": "e5ea0f50-0c53-4b42-beb7-c256eecc5c3a",
   "meta": {
     "instanceId": "f21fa4fef18b10646d876f939b87f4b24c505e6bccb07b0dd50854e684831e62"
   },
+  "nodeGroups": [],
   "id": "ltxthtv2ChvGTC2S",
   "tags": []
 }
